@@ -1,0 +1,18 @@
+{
+	"turnstileSiteKey": "0x4AAAAAAGkmCHjZXbtegbUU",
+	"development": {
+		"d1Id": "09836af6-a18b-43e4-9566-68131c1630f6",
+		"kvId": "4c3182e33832443f82df4d14c85a2e08",
+		"vectorize": true
+	},
+	"qa": {
+		"d1Id": "aa63dbab-f6a8-4581-9c7e-c546a89805ee",
+		"kvId": "775e9c0d862f4d18bc8cce6ef1963f07",
+		"vectorize": true
+	},
+	"production": {
+		"d1Id": "093afa35-ca3a-440a-a637-687a358f2745",
+		"kvId": "a86563120000458a9bc78e38702e3a76",
+		"vectorize": true
+	}
+}

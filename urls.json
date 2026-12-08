@@ -1,0 +1,14 @@
+{
+    "development":  {
+                        "admin":  "https://separa-mas-admin-dev.klissman-yupanqui-27.workers.dev",
+                        "web":  "https://separa-mas-dev.klissman-yupanqui-27.workers.dev"
+                    },
+    "qa":  {
+               "admin":  "https://separa-mas-admin-qa.klissman-yupanqui-27.workers.dev",
+               "web":  "https://separa-mas-qa.klissman-yupanqui-27.workers.dev"
+           },
+    "production":  {
+                       "admin":  "https://separa-mas-admin.klissman-yupanqui-27.workers.dev",
+                       "web":  "https://separa-mas.klissman-yupanqui-27.workers.dev"
+                   }
+}

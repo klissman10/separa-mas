@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="es">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Separa+ · Apuntes compartidos por curso</title>
+	<meta name="description" content="Encuentra separatas, exámenes pasados y resúmenes por curso. Cada documento trae un resumen automático y puedes hacerle preguntas." />
+	<meta name="theme-color" content="#2340B8" />
+	<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet" />
+	<link rel="stylesheet" href="/styles.css" />
+	<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+</head>
+<body>
+	<a class="saltar" href="#contenido">Ir al contenido</a>
+
+	<header class="barra">
+		<a class="marca" href="#/" aria-label="Separa+, ir al inicio">
+			<svg class="marca-icono" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="7" width="22" height="20" rx="2" fill="#fff" /><rect x="7" y="4" width="22" height="20" rx="2" fill="#FFE45C" stroke="#1C2230" stroke-width="1.5" /><path d="M18 9v10M13 14h10" stroke="#1C2230" stroke-width="2.4" stroke-linecap="round" /></svg>
+			<span>Separa+</span>
+		</a>
+		<nav class="nav" aria-label="Principal">
+			<a class="nav-link" href="#/" data-vista="inicio">Explorar</a>
+			<button class="nav-link" type="button" id="abrir-guia">Cómo se usa</button>
+		</nav>
+		<div class="acciones-barra">
+			<button class="btn btn-claro" type="button" id="b-ingresar">Iniciar sesión</button>
+			<a class="btn btn-claro" href="#/cuenta" id="b-cuenta" hidden>Mi cuenta</a>
+			<button class="btn btn-resaltador" type="button" id="abrir-subida">Subir apuntes</button>
+		</div>
+	</header>
+
+	<main id="contenido">
+		<!-- Vista: inicio -->
+		<section class="vista" id="vista-inicio">
+			<div class="portada">
+				<div class="portada-interior">
+					<h1>¿Qué estás estudiando?</h1>
+					<p class="portada-texto">Separatas, exámenes pasados y resúmenes que otros estudiantes ya compartieron, ordenados por curso.</p>
+					<form class="buscador" id="form-buscar" role="search">
+						<label class="sr" for="q">Buscar un tema</label>
+						<input id="q" name="q" type="search" placeholder="Escribe un tema, por ejemplo: cómo dividir una red en subredes" autocomplete="off" />
+						<button class="btn btn-resaltador" type="submit">Buscar</button>
+					</form>
+					<p class="sugerencias">Prueba con
+						<button type="button" class="sugerencia">patrones de diseño</button>
+						<button type="button" class="sugerencia">tablas sin datos repetidos</button>
+						<button type="button" class="sugerencia">derivada de una función</button>
+					</p>
+				</div>
+			</div>
+
+			<div class="archivador" id="explorar">
+				<div class="pestanas" id="pestanas" role="tablist" aria-label="Cursos"></div>
+				<div class="carpeta">
+					<div class="carpeta-cabecera">
+						<div>
+							<h2 id="titulo-lista">Todo el material</h2>
+							<p class="carpeta-resumen" id="resumen-lista"></p>
+						</div>
+						<label class="filtro">
+							<span>Mostrar</span>
+							<select id="f-tipo">
+								<option value="">todo</option>
+								<option value="separata">separatas</option>
+								<option value="examen">exámenes</option>
+								<option value="resumen">resúmenes</option>
+								<option value="practica">prácticas</option>
+								<option value="otro">otros</option>
+							</select>
+						</label>
+					</div>
+					<ul class="fichas" id="fichas" aria-live="polite"></ul>
+				</div>
+			</div>
+		</section>
+
+		<!-- Vista: mi cuenta -->
+		<section class="vista" id="vista-cuenta" hidden>
+			<div class="cuenta-cabecera">
+				<div>
+					<h1 id="cuenta-nombre">Mi cuenta</h1>
+					<p id="cuenta-correo"></p>
+				</div>
+				<button class="btn btn-borde" type="button" id="b-salir">Cerrar sesión</button>
+			</div>
+			<div class="carpeta carpeta-cuenta">
+				<div class="segmentos" role="tablist">
+					<button class="segmento" role="tab" aria-selected="true" data-lista="aportes">Mis aportes</button>
+					<button class="segmento" role="tab" aria-selected="false" data-lista="guardados">Guardados</button>
+				</div>
+				<ul class="fichas" id="fichas-cuenta"></ul>
+			</div>
+		</section>
+	</main>
+
+	<footer class="pie">
+		<span>Separa+</span>
+		<button type="button" class="pie-link" id="pie-guia">Cómo se usa</button>
+	</footer>
+
+	<!-- Detalle de un material (panel lateral) -->
+	<dialog id="detalle" class="panel-lateral" aria-labelledby="d-titulo">
+		<div class="panel-contenido">
+			<form method="dialog"><button class="cerrar" aria-label="Cerrar">✕</button></form>
+			<div id="detalle-contenido"></div>
+			<section class="chat" id="chat" aria-labelledby="chat-titulo">
+				<h3 id="chat-titulo">Pregúntale a este documento</h3>
+				<p class="ayuda">Responde con lo que dice este documento. Si el tema no aparece ahí, te lo indica y te da una explicación breve.</p>
+				<div class="mensajes" id="mensajes"></div>
+				<form id="form-preguntar" class="preguntar">
+					<label class="sr" for="pregunta">Tu pregunta</label>
+					<input id="pregunta" maxlength="400" placeholder="Por ejemplo: ¿qué es el patrón MVC?" autocomplete="off" />
+					<button class="btn btn-azul" type="submit">Preguntar</button>
+				</form>
+			</section>
+		</div>
+	</dialog>
+
+	<!-- Subir apuntes -->
+	<dialog id="subida" class="ventana" aria-labelledby="s-titulo">
+		<form method="dialog"><button class="cerrar" aria-label="Cerrar">✕</button></form>
+		<h2 id="s-titulo">Subir apuntes</h2>
+		<p class="ayuda">Un archivo PDF o Word (.docx) de hasta 15 MB. Comparte solo material que tengas permiso de compartir.</p>
+		<form id="form-subida" class="formulario">
+			<label class="archivo" id="zona-archivo">
+				<input type="file" name="archivo" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required />
+				<span class="archivo-texto" id="archivo-texto"><b>Elige tu archivo</b> o arrástralo aquí<small>PDF o Word</small></span>
+			</label>
+			<p class="nota-ppt">¿Tienes un PowerPoint? Ábrelo y elige <b>Archivo → Guardar como → PDF</b>. Luego sube ese PDF.</p>
+			<label>Título
+				<input name="titulo" minlength="4" maxlength="120" placeholder="Ej.: Examen parcial resuelto 2025-II" required />
+			</label>
+			<div class="dos">
+				<label>Curso
+					<select name="curso_id" id="s-curso" required></select>
+				</label>
+				<label>Tipo
+					<select name="tipo" required>
+						<option value="separata">Separata</option>
+						<option value="examen">Examen</option>
+						<option value="resumen">Resumen</option>
+						<option value="practica">Práctica</option>
+						<option value="otro">Otro</option>
+					</select>
+				</label>
+			</div>
+			<label id="campo-curso-nuevo" hidden>Nombre del curso
+				<input name="curso_nuevo" maxlength="60" placeholder="Ej.: Ecología General" />
+			</label>
+			<p class="autor" id="s-autor"></p>
+			<div id="turnstile"></div>
+			<button class="btn btn-azul btn-ancho" type="submit" id="b-subir">Publicar apuntes</button>
+			<p class="estado" id="estado-subida" role="status"></p>
+		</form>
+	</dialog>
+
+	<!-- Iniciar sesión / Crear cuenta -->
+	<dialog id="acceso" class="ventana ventana-chica" aria-labelledby="a-titulo">
+		<form method="dialog"><button class="cerrar" aria-label="Cerrar">✕</button></form>
+		<h2 id="a-titulo">Iniciar sesión</h2>
+		<p class="ayuda" id="a-ayuda">Necesitas una cuenta para compartir apuntes y guardar tus favoritos.</p>
+		<form id="form-acceso" class="formulario">
+			<label id="campo-nombre" hidden>Nombre
+				<input name="nombre" maxlength="60" autocomplete="name" placeholder="Cómo te verán los demás" />
+			</label>
+			<label>Correo
+				<input name="correo" type="email" maxlength="120" autocomplete="email" required />
+			</label>
+			<label>Contraseña
+				<input name="clave" type="password" minlength="8" maxlength="128" autocomplete="current-password" required aria-describedby="medidor-texto" />
+			</label>
+			<div class="medidor" id="medidor" hidden>
+				<div class="medidor-barra"><span id="medidor-nivel"></span></div>
+				<p id="medidor-texto">Usa 12 caracteres o más. Una frase corta que recuerdes es una buena contraseña.</p>
+			</div>
+			<button class="btn btn-azul btn-ancho" type="submit" id="b-acceso">Iniciar sesión</button>
+			<p class="estado" id="estado-acceso" role="status"></p>
+		</form>
+		<p class="cambiar-modo"><span id="a-pregunta">¿Aún no tienes cuenta?</span> <button type="button" id="a-cambiar">Crear una cuenta</button></p>
+	</dialog>
+
+	<!-- Cómo se usa -->
+	<dialog id="guia" class="ventana" aria-labelledby="g-titulo">
+		<form method="dialog"><button class="cerrar" aria-label="Cerrar">✕</button></form>
+		<h2 id="g-titulo">Cómo se usa Separa+</h2>
+		<ol class="pasos">
+			<li>
+				<h3>Busca lo que estás estudiando</h3>
+				<p>Escribe el tema con tus propias palabras, como lo dirías en voz alta. No hace falta saber el nombre del archivo. También puedes elegir tu curso en las pestañas.</p>
+			</li>
+			<li>
+				<h3>Lee el resumen antes de abrir</h3>
+				<p>Cada documento tiene un resumen corto y sus temas principales. Así sabes en segundos si es lo que necesitas.</p>
+			</li>
+			<li>
+				<h3>Pregúntale tus dudas</h3>
+				<p>Abre un documento y escribe una pregunta, por ejemplo "¿qué es la tercera forma normal?". La respuesta sale de lo que dice ese mismo documento.</p>
+			</li>
+			<li>
+				<h3>Comparte tus apuntes</h3>
+				<p>Crea tu cuenta gratis, toca "Subir apuntes" y elige tu PDF o Word. En unos segundos estará disponible para tus compañeros, con su propio resumen.</p>
+			</li>
+		</ol>
+		<button class="btn btn-azul btn-ancho" type="button" id="guia-empezar">Empezar a buscar</button>
+	</dialog>
+
+	<div class="aviso" id="aviso" role="status" hidden></div>
+
+	<script src="/app.js" type="module"></script>
+</body>
+</html>
