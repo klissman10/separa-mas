@@ -87,10 +87,18 @@ async function listarCursos(env: Env) {
 	return { cursos: results, cache: "MISS" };
 }
 
+// El contador vive en D1: KV en el plan gratuito permite solo 1 000 escrituras al día
+// y esas escrituras se reservan para las sesiones de usuario.
 async function contarVisita(env: Env) {
-	const actual = Number((await env.CACHE.get("contador:visitas")) ?? "0");
-	await env.CACHE.put("contador:visitas", String(actual + 1));
-	return actual + 1;
+	const fila = await env.DB.prepare(
+		"INSERT INTO contadores (clave, valor) VALUES ('visitas', 1) ON CONFLICT (clave) DO UPDATE SET valor = valor + 1 RETURNING valor",
+	).first<{ valor: number }>();
+	return fila?.valor ?? 0;
+}
+
+async function leerVisitas(env: Env) {
+	const fila = await env.DB.prepare("SELECT valor FROM contadores WHERE clave = 'visitas'").first<{ valor: number }>();
+	return fila?.valor ?? 0;
 }
 
 // ---------------------------------------------------------------- búsqueda
@@ -101,8 +109,10 @@ async function buscar(env: Env, q: string) {
 	try {
 		const vector = await vectorizar(env, q);
 		const r = await env.VECTORES.query(vector, { topK: 8 });
-		// bge-m3 da puntajes moderados con consultas cortas: se aceptan desde 0.30.
-		const coincidencias = r.matches.filter((m) => m.score >= 0.3).slice(0, 6);
+		// bge-m3 da puntajes moderados con consultas cortas: se aceptan desde 0.30 y,
+		// para no mostrar documentos poco relacionados, solo los cercanos al mejor resultado.
+		const mejor = r.matches[0]?.score ?? 0;
+		const coincidencias = r.matches.filter((m) => m.score >= 0.3 && m.score >= mejor - 0.08).slice(0, 6);
 		if (coincidencias.length) {
 			const ids = coincidencias.map((m) => m.id);
 			const { results } = await env.DB.prepare(
@@ -251,7 +261,7 @@ async function estadisticas(env: Env) {
 		 WHERE m.estado = 'listo' GROUP BY c.id ORDER BY total DESC LIMIT 5`,
 	).all();
 	const semanal = await env.DB.prepare("SELECT * FROM estadisticas ORDER BY id DESC LIMIT 8").all();
-	const visitas = Number((await env.CACHE.get("contador:visitas")) ?? "0");
+	const visitas = await leerVisitas(env);
 	return { totales, cursosTop: top.results, semanal: semanal.results, visitas };
 }
 
