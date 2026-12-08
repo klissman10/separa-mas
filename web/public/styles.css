@@ -271,6 +271,8 @@ dialog::backdrop { background: rgba(16, 22, 40, 0.55); }
 .temas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .temas span { font-size: 0.85rem; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--azul) 10%, var(--hoja)); color: var(--grafito); }
 .d-acciones { display: flex; gap: 10px; margin: 20px 0 8px; flex-wrap: wrap; }
+.d-aviso { margin: 4px 0 0; font-size: 0.92rem; color: var(--grafito-2); }
+.enlace-texto { background: none; border: 0; padding: 0; color: var(--azul); font-weight: 650; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .btn-guardar[aria-pressed="true"] { background: var(--resaltador); color: #1c2230; border-color: #1c2230; }
 .chat { border-top: 2px solid var(--grafito); margin-top: 24px; padding-top: 20px; }
 .chat h3 { font-size: 1.2rem; font-weight: 750; }

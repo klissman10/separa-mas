@@ -291,13 +291,30 @@ async function abrirDetalle(id) {
 			${temas.length ? `<div class="temas">${temas.map((t) => `<span>${escapar(t)}</span>`).join("")}</div>` : ""}
 		</div>
 		<div class="d-acciones">
-			${m.formato === "docx" ? `<a class="btn btn-azul" href="/api/materiales/${m.id}/descargar">Descargar Word</a>` : `<a class="btn btn-azul" href="/api/materiales/${m.id}/descargar" target="_blank" rel="noopener">Abrir PDF</a>`}
+			<button class="btn btn-azul" type="button" id="b-abrir">${m.formato === "docx" ? "Descargar Word" : "Abrir PDF"}</button>
 			<button class="btn btn-borde btn-guardar" type="button" id="b-guardar" aria-pressed="${guardado}">${guardado ? "Guardado" : "Guardar"}</button>
-		</div>`;
+		</div>
+		${estado.usuario ? "" : `<p class="d-aviso">Puedes leer el resumen sin cuenta. Para abrir el archivo y hacerle preguntas, <button type="button" class="enlace-texto" id="b-aviso-ingresar">inicia sesión</button>.</p>`}`;
 	$("#mensajes").innerHTML = "";
 	$("#chat").hidden = m.estado !== "listo";
 	$("#b-guardar").addEventListener("click", alternarGuardado);
+	$("#b-abrir").addEventListener("click", abrirArchivo);
+	$("#b-aviso-ingresar")?.addEventListener("click", () => abrirAcceso("ingresar", () => abrirDetalle(m.id)));
 	if (!$("#detalle").open) $("#detalle").showModal();
+}
+
+// Abrir o descargar el archivo exige sesión; sin ella se pide iniciar sesión y se vuelve al documento.
+function abrirArchivo() {
+	const m = estado.material;
+	if (!estado.usuario) {
+		return abrirAcceso("ingresar", async () => {
+			await abrirDetalle(m.id);
+			avisar(`Listo. Ya puedes ${m.formato === "docx" ? "descargar el Word" : "abrir el PDF"}.`);
+		});
+	}
+	const url = `/api/materiales/${m.id}/descargar`;
+	if (m.formato === "docx") location.href = url;
+	else window.open(url, "_blank", "noopener");
 }
 
 async function alternarGuardado() {
@@ -325,6 +342,15 @@ $("#form-preguntar").addEventListener("submit", async (e) => {
 	e.preventDefault();
 	const pregunta = $("#pregunta").value.trim();
 	if (!pregunta || !estado.material) return;
+	// Sin sesión: se pide iniciar sesión y la pregunta escrita se envía sola al volver.
+	if (!estado.usuario) {
+		const id = estado.material.id;
+		return abrirAcceso("ingresar", async () => {
+			await abrirDetalle(id);
+			$("#pregunta").value = pregunta;
+			$("#form-preguntar").requestSubmit();
+		});
+	}
 	const lista = $("#mensajes");
 	lista.insertAdjacentHTML("beforeend", `<div class="mensaje yo">${escapar(pregunta)}</div><div class="mensaje ia pensando" id="pensando">Leyendo el documento…</div>`);
 	$("#pregunta").value = "";
@@ -338,6 +364,7 @@ $("#form-preguntar").addEventListener("submit", async (e) => {
 		pensando.textContent = respuesta;
 	} catch (err) {
 		pensando.textContent = err.message;
+		if (err.status === 401) { estado.usuario = null; pintarSesion(); }
 	}
 	pensando.classList.remove("pensando");
 });

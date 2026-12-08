@@ -394,6 +394,15 @@ async function manejarApi(request: Request, env: Env, ctx: ExecutionContext): Pr
 			return json({ guardado: metodo === "POST" });
 		}
 
+		// Ver la lista, el resumen y los temas es libre; abrir el archivo y preguntar exige sesión.
+		// Así se protege también la cuota diaria de Workers AI frente a visitantes anónimos y bots.
+		if ((accion === "descargar" || accion === "preguntar") && !(await usuarioActual(env, request))) {
+			return error(
+				accion === "descargar" ? "Inicia sesión para abrir el documento." : "Inicia sesión para hacerle preguntas al documento.",
+				401,
+			);
+		}
+
 		if (accion === "descargar" && metodo === "GET") {
 			const fila = await env.DB.prepare("SELECT r2_key FROM materiales WHERE id = ?").bind(id).first<{ r2_key: string }>();
 			const objeto = fila && (await env.ARCHIVOS.get(fila.r2_key));
