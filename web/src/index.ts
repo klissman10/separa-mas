@@ -274,9 +274,12 @@ async function guardarEstadisticaSemanal(env: Env) {
 		 WHERE m.estado = 'listo' GROUP BY c.id ORDER BY SUM(m.descargas) DESC LIMIT 1`,
 	).first<{ nombre: string }>();
 	const semana = new Date().toISOString().slice(0, 10);
-	await env.DB.prepare("INSERT INTO estadisticas (semana, total_materiales, total_descargas, curso_top) VALUES (?, ?, ?, ?)")
-		.bind(semana, t?.materiales ?? 0, t?.descargas ?? 0, top?.nombre ?? null)
-		.run();
+	// Si se guarda dos veces el mismo día, el registro nuevo reemplaza al anterior.
+	await env.DB.batch([
+		env.DB.prepare("DELETE FROM estadisticas WHERE semana = ?").bind(semana),
+		env.DB.prepare("INSERT INTO estadisticas (semana, total_materiales, total_descargas, curso_top) VALUES (?, ?, ?, ?)")
+			.bind(semana, t?.materiales ?? 0, t?.descargas ?? 0, top?.nombre ?? null),
+	]);
 	await env.CACHE.delete(CLAVE_CURSOS);
 	log(env, "info", "Estadística semanal guardada", semana);
 }
@@ -494,7 +497,8 @@ export class AdminApi extends WorkerEntrypoint<Env> {
 
 	async resumen() {
 		const porEstado = await this.env.DB.prepare("SELECT estado, COUNT(*) AS total FROM materiales GROUP BY estado").all<{ estado: string; total: number }>();
-		return { ...(await estadisticas(this.env)), porEstado: porEstado.results };
+		const usuarios = await this.env.DB.prepare("SELECT COUNT(*) AS total FROM usuarios").first<{ total: number }>();
+		return { ...(await estadisticas(this.env)), porEstado: porEstado.results, usuarios: usuarios?.total ?? 0 };
 	}
 
 	async listar(estado?: string) {
