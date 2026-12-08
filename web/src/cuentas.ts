@@ -95,7 +95,11 @@ function tokenDe(request: Request): string | null {
 export async function usuarioActual(env: Env, request: Request): Promise<Usuario | null> {
 	const token = tokenDe(request);
 	if (!token) return null;
-	return (await env.CACHE.get<Usuario>(`sesion:${token}`, "json")) ?? null;
+	const usuario = await env.CACHE.get<Usuario>(`sesion:${token}`, "json");
+	if (!usuario) return null;
+	// Si el administrador eliminó la cuenta, la sesión ya no sirve.
+	const existe = await env.DB.prepare("SELECT 1 FROM usuarios WHERE id = ?").bind(usuario.id).first();
+	return existe ? usuario : null;
 }
 
 export async function cerrarSesion(env: Env, request: Request): Promise<string> {

@@ -89,11 +89,17 @@ async function listarCursos(env: Env) {
 
 // El contador vive en D1: KV en el plan gratuito permite solo 1 000 escrituras al día
 // y esas escrituras se reservan para las sesiones de usuario.
+// Fecha de hoy en hora de Perú (UTC-5), para el contador de visitas por día.
+function hoyPeru() {
+	return new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
 async function contarVisita(env: Env) {
-	const fila = await env.DB.prepare(
-		"INSERT INTO contadores (clave, valor) VALUES ('visitas', 1) ON CONFLICT (clave) DO UPDATE SET valor = valor + 1 RETURNING valor",
-	).first<{ valor: number }>();
-	return fila?.valor ?? 0;
+	const sumar = "INSERT INTO contadores (clave, valor) VALUES (?, 1) ON CONFLICT (clave) DO UPDATE SET valor = valor + 1";
+	await env.DB.batch([
+		env.DB.prepare(sumar).bind("visitas"),
+		env.DB.prepare(sumar).bind(`visitas:${hoyPeru()}`),
+	]);
 }
 
 async function leerVisitas(env: Env) {
@@ -540,6 +546,44 @@ export class AdminApi extends WorkerEntrypoint<Env> {
 
 	async generarEstadistica() {
 		await guardarEstadisticaSemanal(this.env);
+		return { ok: true };
+	}
+
+	// Detalle de cada cuadro del panel.
+	async descargas() {
+		const r = await this.env.DB.prepare(
+			`SELECT m.id, m.titulo, m.descargas, m.estado, c.nombre AS curso FROM materiales m JOIN cursos c ON c.id = m.curso_id
+			 WHERE m.descargas > 0 ORDER BY m.descargas DESC, m.titulo LIMIT 100`,
+		).all();
+		return r.results;
+	}
+
+	async visitasPorDia() {
+		const r = await this.env.DB.prepare(
+			"SELECT substr(clave, 9) AS dia, valor AS visitas FROM contadores WHERE clave LIKE 'visitas:%' ORDER BY clave DESC LIMIT 30",
+		).all();
+		return { total: await leerVisitas(this.env), dias: r.results };
+	}
+
+	async usuarios() {
+		const r = await this.env.DB.prepare(
+			`SELECT u.id, u.nombre, u.correo, u.creado_en,
+			   (SELECT COUNT(*) FROM materiales m WHERE m.usuario_id = u.id) AS aportes,
+			   (SELECT COUNT(*) FROM guardados g WHERE g.usuario_id = u.id) AS guardados
+			 FROM usuarios u ORDER BY u.creado_en DESC`,
+		).all();
+		return r.results;
+	}
+
+	// Borra la cuenta. Sus documentos siguen publicados, pero sin autor.
+	async eliminarUsuario(id: string) {
+		const existe = await this.env.DB.prepare("SELECT id FROM usuarios WHERE id = ?").bind(id).first();
+		if (!existe) return { ok: false };
+		await this.env.DB.batch([
+			this.env.DB.prepare("DELETE FROM guardados WHERE usuario_id = ?").bind(id),
+			this.env.DB.prepare("UPDATE materiales SET usuario_id = NULL, autor = NULL WHERE usuario_id = ?").bind(id),
+			this.env.DB.prepare("DELETE FROM usuarios WHERE id = ?").bind(id),
+		]);
 		return { ok: true };
 	}
 }

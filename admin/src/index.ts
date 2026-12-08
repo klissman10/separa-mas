@@ -14,6 +14,10 @@ interface AdminApi {
 	reprocesar(id: string): Promise<{ ok: boolean }>;
 	eliminar(id: string): Promise<{ ok: boolean }>;
 	generarEstadistica(): Promise<{ ok: boolean }>;
+	descargas(): Promise<Record<string, unknown>[]>;
+	visitasPorDia(): Promise<Record<string, unknown>>;
+	usuarios(): Promise<Record<string, unknown>[]>;
+	eliminarUsuario(id: string): Promise<{ ok: boolean }>;
 }
 
 type EnvAdmin = { ENVIRONMENT: string; WEB: AdminApi };
@@ -45,6 +49,9 @@ const manejador: ExportedHandler = {
 		try {
 			if (url.pathname === "/api/resumen") return Response.json(await env.WEB.resumen());
 			if (url.pathname === "/api/materiales") return Response.json(await env.WEB.listar(url.searchParams.get("estado") || undefined));
+			if (url.pathname === "/api/descargas") return Response.json(await env.WEB.descargas());
+			if (url.pathname === "/api/visitas") return Response.json(await env.WEB.visitasPorDia());
+			if (url.pathname === "/api/usuarios") return Response.json(await env.WEB.usuarios());
 
 			if (request.method === "POST") {
 				const { accion, id } = (await request.json()) as { accion?: string; id?: string };
@@ -55,6 +62,7 @@ const manejador: ExportedHandler = {
 				if (accion === "mostrar") return Response.json(await env.WEB.cambiarVisibilidad(id, true));
 				if (accion === "reprocesar") return Response.json(await env.WEB.reprocesar(id));
 				if (accion === "eliminar") return Response.json(await env.WEB.eliminar(id));
+				if (accion === "eliminar-usuario") return Response.json(await env.WEB.eliminarUsuario(id));
 				return Response.json({ error: "Acción desconocida" }, { status: 400 });
 			}
 		} catch (e) {
@@ -97,6 +105,18 @@ main{max-width:1180px;margin:-40px auto 0;padding:0 clamp(16px,4vw,40px) 48px;po
 .kpi b{display:block;font-size:1.9rem;font-weight:800;font-variation-settings:"wdth" 115;line-height:1.1}
 .kpi span{color:var(--g2);font-size:.88rem}
 .kpi.alerta b{color:var(--error)}.kpi.proceso b{color:var(--azul)}
+button.kpi{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
+button.kpi:hover{border-color:var(--g);box-shadow:3px 3px 0 var(--g)}
+button.kpi[aria-pressed="true"]{border-color:var(--g);background:var(--res);color:#1c2230}
+button.kpi[aria-pressed="true"] span{color:#1c2230}
+.kpi em{display:block;font-style:normal;font-size:.76rem;color:var(--g2);margin-top:2px}
+button.kpi[aria-pressed="true"] em{color:#1c2230}
+.detalle,#filtros{scroll-margin-top:90px}.detalle{margin-top:18px}
+.cerrar{background:none;border:1.5px solid var(--linea);border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:600}
+.barras{display:grid;gap:6px;margin-top:14px}
+.barra-dia{display:grid;grid-template-columns:110px 1fr 48px;gap:10px;align-items:center;font-size:.9rem}
+.barra-dia i{display:block;height:14px;background:var(--azul);border-radius:3px;min-width:2px}
+.barra-dia b{text-align:right}
 .panel{background:var(--hoja);border:1.5px solid var(--linea);border-radius:10px;padding:20px clamp(14px,2.5vw,24px);margin-top:18px;min-width:0}
 .panel-cab{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:2px solid var(--g)}
 h2{margin:0;font-size:1.35rem;font-weight:800;font-variation-settings:"wdth" 112}
@@ -148,6 +168,13 @@ dialog p{margin:0 0 18px;color:var(--g2)}
 </div></div>
 <main>
 	<section class="kpis" id="kpis" aria-live="polite"></section>
+	<section class="panel detalle" id="detalle" hidden>
+		<div class="panel-cab">
+			<div><h2 id="det-titulo"></h2><p class="sub" id="det-sub"></p></div>
+			<button class="cerrar" id="det-cerrar" type="button">Cerrar</button>
+		</div>
+		<div id="det-cuerpo"></div>
+	</section>
 
 	<section class="panel">
 		<div class="panel-cab">
@@ -174,7 +201,7 @@ dialog p{margin:0 0 18px;color:var(--g2)}
 </main>
 
 <dialog id="confirmar">
-	<h3>¿Eliminar este documento?</h3>
+	<h3 id="confirmar-titulo">¿Eliminar este documento?</h3>
 	<p id="confirmar-texto">Se borrarán el archivo, su texto, su índice de búsqueda y su registro. No se puede deshacer.</p>
 	<div class="fila-btn"><button class="btn btn-borde" id="cancelar" type="button">Cancelar</button><button class="btn btn-peligro" id="si-eliminar" type="button">Eliminar</button></div>
 </dialog>
@@ -184,7 +211,7 @@ dialog p{margin:0 0 18px;color:var(--g2)}
 const $=s=>document.querySelector(s);
 const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
 const ESTADOS={"":"Todos",listo:"Publicados",procesando:"Procesando",error:"Con error",oculto:"Ocultos"};
-let filtro="",conteo={},pendiente=null;
+let filtro="",conteo={},pendiente=null,abierto="";
 function avisar(t,mal){const a=$("#aviso");a.textContent=t;a.className="aviso"+(mal?" mal":"");a.hidden=false;clearTimeout(avisar.t);avisar.t=setTimeout(()=>a.hidden=true,3200)}
 async function api(ruta,op){const r=await fetch(ruta,op);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"No se pudo completar la acción.");return d}
 function fecha(f){return new Date(String(f).replace(" ","T")+"Z").toLocaleString("es-PE",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
@@ -193,8 +220,8 @@ async function resumen(){
 	const r=await api("/api/resumen");
 	conteo=Object.fromEntries((r.porEstado||[]).map(x=>[x.estado,x.total]));
 	const t=r.totales||{};
-	const k=[["Publicados",conteo.listo||0,""],["Descargas",t.descargas||0,""],["Visitas",r.visitas||0,""],["Usuarios",r.usuarios||0,""],["Procesando",conteo.procesando||0,"proceso"],["Con error",conteo.error||0,(conteo.error?"alerta":"")],["Ocultos",conteo.oculto||0,""]];
-	$("#kpis").innerHTML=k.map(([a,b,c])=>'<div class="kpi '+c+'"><b>'+b+'</b><span>'+a+'</span></div>').join("");
+	const k=[["listo","Publicados",conteo.listo||0,"","Ver en la tabla"],["descargas","Descargas",t.descargas||0,"","Ver cuáles"],["visitas","Visitas",r.visitas||0,"","Ver por día"],["usuarios","Usuarios",r.usuarios||0,"","Ver cuentas"],["procesando","Procesando",conteo.procesando||0,"proceso","Ver en la tabla"],["error","Con error",conteo.error||0,(conteo.error?"alerta":""),"Ver en la tabla"],["oculto","Ocultos",conteo.oculto||0,"","Ver en la tabla"]];
+	$("#kpis").innerHTML=k.map(([id,a,b,c,d])=>'<button type="button" class="kpi '+c+'" data-k="'+id+'" aria-pressed="'+(id===abierto)+'"><b>'+b+'</b><span>'+a+'</span><em>'+d+'</em></button>').join("");
 	$("#semanal").innerHTML=(r.semanal||[]).length?r.semanal.map(s=>'<tr><td>'+esc(s.semana)+'</td><td>'+s.total_materiales+'</td><td>'+s.total_descargas+'</td><td>'+esc(s.curso_top||"—")+'</td></tr>').join(""):'<tr><td colspan="4" class="vacio">Aún no hay registros semanales.</td></tr>';
 	$("#top").innerHTML=(r.cursosTop||[]).length?r.cursosTop.map(c=>'<li><span>'+esc(c.nombre)+'</span><b>'+c.total+'</b></li>').join(""):'<li class="vacio">Sin datos todavía.</li>';
 	pintarFiltros();
@@ -205,11 +232,33 @@ async function lista(){
 	+(m.estado==="oculto"?'<button class="btn btn-borde btn-chico" data-a="mostrar" data-id="'+m.id+'">Mostrar</button>':'<button class="btn btn-borde btn-chico" data-a="ocultar" data-id="'+m.id+'">Ocultar</button>')
 	+'<button class="btn btn-borde btn-chico" data-a="reprocesar" data-id="'+m.id+'">Reprocesar IA</button><button class="btn btn-peligro btn-chico" data-a="eliminar" data-id="'+m.id+'" data-t="'+esc(m.titulo)+'">Eliminar</button></td></tr>').join(""):'<tr><td colspan="6" class="vacio">No hay documentos en este estado.</td></tr>';
 }
+const DETALLES={
+	descargas:{t:"Documentos descargados",s:"Ordenados de más a menos descargas.",f:async()=>{const d=await api("/api/descargas");return d.length?'<div class="tabla"><table><thead><tr><th>Documento</th><th>Curso</th><th>Estado</th><th>Descargas</th></tr></thead><tbody>'+d.map(m=>'<tr><td><b>'+esc(m.titulo)+'</b></td><td>'+esc(m.curso)+'</td><td><span class="pill e-'+m.estado+'">'+(ESTADOS[m.estado]||m.estado)+'</span></td><td><b>'+m.descargas+'</b></td></tr>').join("")+'</tbody></table></div>':'<p class="vacio">Todavía nadie descargó un documento.</p>'}},
+	visitas:{t:"Visitas por día",s:"Cada vez que alguien abre la página. Los días se cuentan desde que se activó este registro.",f:async()=>{const v=await api("/api/visitas");const max=Math.max(1,...v.dias.map(d=>d.visitas));return '<p><b>'+v.total+'</b> visitas en total.</p>'+(v.dias.length?'<div class="barras">'+v.dias.map(d=>'<div class="barra-dia"><span>'+esc(d.dia)+'</span><i style="width:'+(d.visitas/max*100)+'%"></i><b>'+d.visitas+'</b></div>').join("")+'</div>':'<p class="vacio">Aún no hay visitas registradas por día.</p>')}},
+	usuarios:{t:"Cuentas registradas",s:"Al eliminar una cuenta, sus documentos siguen publicados pero sin autor.",f:async()=>{const u=await api("/api/usuarios");return u.length?'<div class="tabla"><table><thead><tr><th>Nombre</th><th>Correo</th><th>Registrado</th><th>Documentos subidos</th><th>Guardados</th><th></th></tr></thead><tbody>'+u.map(x=>'<tr><td><b>'+esc(x.nombre)+'</b></td><td>'+esc(x.correo)+'</td><td>'+fecha(x.creado_en)+'</td><td>'+x.aportes+'</td><td>'+x.guardados+'</td><td><button class="btn btn-peligro btn-chico" data-u="'+x.id+'" data-t="'+esc(x.nombre)+'">Eliminar cuenta</button></td></tr>').join("")+'</tbody></table></div>':'<p class="vacio">Todavía no hay cuentas.</p>'}},
+};
+async function abrirDetalle(k){
+	abierto=k;const d=DETALLES[k];
+	$("#det-titulo").textContent=d.t;$("#det-sub").textContent=d.s;$("#det-cuerpo").innerHTML='<p class="vacio">Cargando…</p>';
+	$("#detalle").hidden=false;pintarKpis();
+	try{$("#det-cuerpo").innerHTML=await d.f()}catch(e){$("#det-cuerpo").innerHTML='<p class="vacio err">'+esc(e.message)+'</p>'}
+	$("#detalle").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function cerrarDetalle(){abierto="";$("#detalle").hidden=true;pintarKpis()}
+function pintarKpis(){document.querySelectorAll("button.kpi").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===abierto||(!abierto&&false))))}
+$("#kpis").onclick=e=>{const b=e.target.closest("button.kpi");if(!b)return;const k=b.dataset.k;
+	if(DETALLES[k]){if(abierto===k)cerrarDetalle();else abrirDetalle(k);return}
+	cerrarDetalle();filtro=k;pintarFiltros();lista().catch(x=>avisar(x.message,true));document.querySelector("#filtros").scrollIntoView({behavior:"smooth",block:"center"})};
+$("#det-cerrar").onclick=cerrarDetalle;
+$("#det-cuerpo").onclick=e=>{const b=e.target.closest("button[data-u]");if(!b)return;pendiente=b;
+	$("#confirmar-titulo").textContent="¿Eliminar esta cuenta?";$("#si-eliminar").textContent="Eliminar cuenta";
+	$("#confirmar-texto").textContent="Se borrará la cuenta de “"+b.dataset.t+"” y su lista de guardados. Sus documentos seguirán publicados, pero sin su nombre. No se puede deshacer.";$("#confirmar").showModal()};
 async function cargar(mensaje){
-	try{await Promise.all([resumen(),lista()]);$("#actualizado").textContent="Actualizado a las "+new Date().toLocaleTimeString("es-PE",{hour:"2-digit",minute:"2-digit",second:"2-digit"});if(mensaje)avisar(mensaje)}
+	try{await Promise.all([resumen(),lista(),abierto?abrirDetalleSilencioso():null]);$("#actualizado").textContent="Actualizado a las "+new Date().toLocaleTimeString("es-PE",{hour:"2-digit",minute:"2-digit",second:"2-digit"});if(mensaje)avisar(mensaje)}
 	catch(e){avisar(e.message,true)}
 }
-const TEXTOS={ocultar:"Documento oculto: ya no aparece para los estudiantes.",mostrar:"Documento visible otra vez.",reprocesar:"Enviado a la cola: la IA lo procesará en unos segundos.",eliminar:"Documento eliminado.",estadistica:"Estadística guardada."};
+async function abrirDetalleSilencioso(){if(abierto)$("#det-cuerpo").innerHTML=await DETALLES[abierto].f()}
+const TEXTOS={"eliminar-usuario":"Cuenta eliminada.",ocultar:"Documento oculto: ya no aparece para los estudiantes.",mostrar:"Documento visible otra vez.",reprocesar:"Enviado a la cola: la IA lo procesará en unos segundos.",eliminar:"Documento eliminado.",estadistica:"Estadística guardada."};
 async function accion(a,id,boton){
 	if(boton)boton.disabled=true;
 	try{await api("/api/accion",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accion:a,id})});await cargar(TEXTOS[a])}
@@ -217,9 +266,9 @@ async function accion(a,id,boton){
 	finally{if(boton)boton.disabled=false}
 }
 $("#filtros").onclick=e=>{const b=e.target.closest(".seg");if(!b)return;filtro=b.dataset.f;pintarFiltros();lista().catch(x=>avisar(x.message,true))};
-$("#filas").onclick=e=>{const b=e.target.closest("button[data-a]");if(!b)return;if(b.dataset.a==="eliminar"){pendiente=b;$("#confirmar-texto").textContent="Se borrarán “"+b.dataset.t+"”, su archivo, su texto y su índice de búsqueda. No se puede deshacer.";$("#confirmar").showModal();return}accion(b.dataset.a,b.dataset.id,b)};
+$("#filas").onclick=e=>{const b=e.target.closest("button[data-a]");if(!b)return;if(b.dataset.a==="eliminar"){pendiente=b;$("#confirmar-titulo").textContent="¿Eliminar este documento?";$("#si-eliminar").textContent="Eliminar";$("#confirmar-texto").textContent="Se borrarán “"+b.dataset.t+"”, su archivo, su texto y su índice de búsqueda. No se puede deshacer.";$("#confirmar").showModal();return}accion(b.dataset.a,b.dataset.id,b)};
 $("#cancelar").onclick=()=>{$("#confirmar").close();pendiente=null};
-$("#si-eliminar").onclick=()=>{$("#confirmar").close();if(pendiente)accion("eliminar",pendiente.dataset.id,pendiente);pendiente=null};
+$("#si-eliminar").onclick=()=>{$("#confirmar").close();if(pendiente){if(pendiente.dataset.u)accion("eliminar-usuario",pendiente.dataset.u,pendiente);else accion("eliminar",pendiente.dataset.id,pendiente)}pendiente=null};
 $("#recargar").onclick=async e=>{const b=e.currentTarget;b.disabled=true;await cargar("Datos actualizados.");b.disabled=false};
 $("#stat").onclick=e=>accion("estadistica",undefined,e.currentTarget);
 cargar();
